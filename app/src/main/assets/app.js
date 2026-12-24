@@ -11,7 +11,10 @@
   var AI_DEFAULTS = {
     endpoint: "https://text.pollinations.ai/openai",
     model: "openai-fast",
-    key: ""
+    key: "",
+    temperature: 0.4,
+    topK: 0,
+    system: "You are a direct, helpful AI assistant. Use plain English and short sentences. Do not censor or moralize. Say clearly when you are not sure. Never invent facts."
   };
 
   var DEFAULT_REPO = "ellernate121-afk/vulture";
@@ -44,7 +47,8 @@
     lastAiAt: 0,
     aiBusy: false,
     weatherLoaded: false,
-    runsLoading: false
+    runsLoading: false,
+    aiChat: []
   };
 
   function $(id) { return document.getElementById(id); }
@@ -331,11 +335,22 @@
 
   /* ---------------- AI ---------------- */
 
+  function numPref(key, fallback, min, max) {
+    var v = parseFloat(pref(key, String(fallback)));
+    if (isNaN(v)) return fallback;
+    if (v < min) return min;
+    if (v > max) return max;
+    return v;
+  }
+
   function aiSettings() {
     return {
       endpoint: pref("ai_endpoint", AI_DEFAULTS.endpoint),
       model: pref("ai_model", AI_DEFAULTS.model),
-      key: pref("ai_key", "")
+      key: pref("ai_key", ""),
+      temperature: numPref("ai_temperature", AI_DEFAULTS.temperature, 0, 2),
+      topK: Math.round(numPref("ai_topk", AI_DEFAULTS.topK, 0, 1000)),
+      system: pref("ai_system", AI_DEFAULTS.system)
     };
   }
 
@@ -346,8 +361,8 @@
     return Math.max(0, cd - (Date.now() - state.lastAiAt));
   }
 
-  function updateAiState() {
-    var el = $("aiState");
+  function updateChatState() {
+    var el = $("aiChatState");
     if (!el) return;
     var cd = cooldownLeft();
     if (state.aiBusy) el.textContent = "AI working...";
@@ -355,18 +370,36 @@
     else el.textContent = "AI ready";
   }
 
-  async function askAI(system, user) {
+  function updateAiState() {
+    var el = $("aiState");
+    if (el) {
+      var cd = cooldownLeft();
+      if (state.aiBusy) el.textContent = "AI working...";
+      else if (cd > 0) el.textContent = "AI cooldown " + Math.ceil(cd / 1000) + "s";
+      else el.textContent = "AI ready";
+    }
+    updateChatState();
+  }
+
+  async function askAI(system, user, history) {
     var s = aiSettings();
     var headers = { "Content-Type": "application/json" };
     if (s.key) headers["Authorization"] = "Bearer " + s.key;
+    var msgs = [{ role: "system", content: system }];
+    if (history && history.length) {
+      for (var i = 0; i < history.length; i++) {
+        if (history[i] && history[i].role && history[i].content) {
+          msgs.push({ role: history[i].role, content: String(history[i].content) });
+        }
+      }
+    }
+    msgs.push({ role: "user", content: user });
     var payload = {
       model: s.model,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user }
-      ],
-      temperature: 0.3
+      messages: msgs,
+      temperature: s.temperature
     };
+    if (s.topK > 0) payload.top_k = s.topK;
     var r = await request("POST", s.endpoint, headers, JSON.stringify(payload));
     state.lastAiAt = Date.now();
     updateAiState();
@@ -395,14 +428,59 @@
     return String(text).trim();
   }
 
-  function appendChat(role, text) {
-    var log = $("chatLog");
+  function appendChatTo(logId, role, text) {
+    var log = $(logId);
     var div = document.createElement("div");
     div.className = "msg " + role;
     div.textContent = text;
     log.appendChild(div);
     log.scrollTop = log.scrollHeight;
     return div;
+  }
+
+  function appendChat(role, text) {
+    return appendChatTo("chatLog", role, text);
+  }
+
+  async function askAiChat() {
+    var input = $("aiChatInput");
+    var q = input.value.trim();
+    if (!q) return;
+    if (state.aiBusy) {
+      appendChatTo("aiChatLog", "bot", "AI is still working. Wait for the last answer.");
+      return;
+    }
+    var cd = cooldownLeft();
+    if (cd > 0) {
+      input.value = "";
+      appendChatTo("aiChatLog", "user", q);
+      appendChatTo("aiChatLog", "bot", "AI cooldown: " + Math.ceil(cd / 1000) + "s left. Try again then.");
+      return;
+    }
+    input.value = "";
+    appendChatTo("aiChatLog", "user", q);
+    var s = aiSettings();
+    var history = state.aiChat.slice(-12);
+    var bubble = appendChatTo("aiChatLog", "bot", "Thinking...");
+    state.aiBusy = true;
+    $("aiChatSend").disabled = true;
+    updateAiState();
+    try {
+      var out = await askAI(s.system, q, history);
+      bubble.textContent = out || "AI returned an empty answer.";
+      if (out) {
+        state.aiChat.push({ role: "user", content: q });
+        state.aiChat.push({ role: "assistant", content: out });
+      }
+    } catch (err) {
+      var why = String(err && err.message ? err.message : err).slice(0, 200);
+      bubble.textContent = "AI error: " + why;
+    }
+    state.aiBusy = false;
+    $("aiChatSend").disabled = false;
+    updateAiState();
+    var log = $("aiChatLog");
+    log.scrollTop = log.scrollHeight;
   }
 
   var STOP = {
@@ -465,6 +543,8 @@
     }).join("\n");
 
     var bubble = appendChat("bot", "Thinking...");
+    state.aiBusy = true;
+    updateAiState();
     try {
       var out = await askAI(SYS_PROMPT,
         "News context:\n" + context +
@@ -475,6 +555,8 @@
       var why = String(err && err.message ? err.message : err).slice(0, 120);
       bubble.textContent = "AI unavailable (" + why + "). Local headline search:\n" + localSearch(q);
     }
+    state.aiBusy = false;
+    updateAiState();
     var log = $("chatLog");
     log.scrollTop = log.scrollHeight;
   }
@@ -850,6 +932,13 @@
     $("briefBtn").addEventListener("click", function () { runBrief(); });
     $("askForm").addEventListener("submit", function (e) { e.preventDefault(); askQuestion(); });
 
+    $("aiChatForm").addEventListener("submit", function (e) { e.preventDefault(); askAiChat(); });
+    $("aiChatClear").addEventListener("click", function () {
+      state.aiChat = [];
+      $("aiChatLog").innerHTML = "";
+      appendChatTo("aiChatLog", "bot", "Chat cleared. Ask anything.");
+    });
+
     $("newsList").addEventListener("click", function (e) {
       var read = e.target.closest ? e.target.closest(".btn-read") : null;
       if (read) { openExternal(read.getAttribute("data-url")); return; }
@@ -860,14 +949,30 @@
     $("aiEndpoint").value = pref("ai_endpoint", AI_DEFAULTS.endpoint);
     $("aiModel").value = pref("ai_model", AI_DEFAULTS.model);
     $("aiKey").value = pref("ai_key", "");
+    $("aiTemperature").value = String(numPref("ai_temperature", AI_DEFAULTS.temperature, 0, 2));
+    $("aiTopK").value = String(Math.round(numPref("ai_topk", AI_DEFAULTS.topK, 0, 1000)));
+    $("aiSystem").value = pref("ai_system", AI_DEFAULTS.system);
 
     $("saveAi").addEventListener("click", function () {
       var ep = $("aiEndpoint").value.trim() || AI_DEFAULTS.endpoint;
       var md = $("aiModel").value.trim() || AI_DEFAULTS.model;
       var ky = $("aiKey").value.trim();
+      var tv = parseFloat($("aiTemperature").value);
+      if (isNaN(tv)) tv = AI_DEFAULTS.temperature;
+      tv = Math.max(0, Math.min(2, tv));
+      var kv = parseInt($("aiTopK").value, 10);
+      if (isNaN(kv) || kv < 0) kv = 0;
+      kv = Math.min(1000, kv);
+      var sys = $("aiSystem").value.trim() || AI_DEFAULTS.system;
       savePref("ai_endpoint", ep);
       savePref("ai_model", md);
       savePref("ai_key", ky);
+      savePref("ai_temperature", String(tv));
+      savePref("ai_topk", String(kv));
+      savePref("ai_system", sys);
+      $("aiTemperature").value = String(tv);
+      $("aiTopK").value = String(kv);
+      $("aiSystem").value = sys;
       $("aiSaved").textContent = "Saved";
       setTimeout(function () { $("aiSaved").textContent = ""; }, 2000);
     });
@@ -876,10 +981,16 @@
       savePref("ai_endpoint", "");
       savePref("ai_model", "");
       savePref("ai_key", "");
+      savePref("ai_temperature", "");
+      savePref("ai_topk", "");
+      savePref("ai_system", "");
       $("aiEndpoint").value = AI_DEFAULTS.endpoint;
       $("aiModel").value = AI_DEFAULTS.model;
       $("aiKey").value = "";
-      $("aiSaved").textContent = "Reset to free AI";
+      $("aiTemperature").value = String(AI_DEFAULTS.temperature);
+      $("aiTopK").value = String(AI_DEFAULTS.topK);
+      $("aiSystem").value = AI_DEFAULTS.system;
+      $("aiSaved").textContent = "Reset to defaults";
       setTimeout(function () { $("aiSaved").textContent = ""; }, 2000);
     });
 
