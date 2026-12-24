@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vulture Mobile</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">VULTURE <span>MOBILE V1</span></div>
+    <div class="pill" id="clock">live</div>
+  </header>
+
+  <main>
+    <!-- NEWS -->
+    <section id="tab-news" class="tab active">
+      <div class="row between">
+        <div class="chips" id="feedChips">
+          <button class="chip active" data-filter="all">All</button>
+          <button class="chip" data-filter="mainstream">Mainstream</button>
+          <button class="chip" data-filter="independent">Independent</button>
+        </div>
+        <button class="btn small" id="refreshNews">Refresh</button>
+      </div>
+
+      <div class="card brief">
+        <div class="row between">
+          <h2>AI Brief</h2>
+          <span id="aiState" class="muted small">AI ready</span>
+        </div>
+        <div id="briefBody" class="brief-body">Loading world news...</div>
+        <button class="btn small" id="briefBtn">AI Brief again</button>
+      </div>
+
+      <div class="card ask">
+        <h2>Ask about the news</h2>
+        <div id="chatLog" class="chat-log"></div>
+        <form id="askForm" class="ask-row">
+          <input id="askInput" type="text" placeholder="Ask a question about the news..." autocomplete="off">
+          <button class="btn" type="submit">Ask</button>
+        </form>
+      </div>
+
+      <div id="newsStatus" class="muted small status"></div>
+      <div id="newsList" class="list"></div>
+
+      <details class="card settings">
+        <summary>AI settings (optional)</summary>
+        <p class="muted small">Default uses the free Pollinations API with no key. Free AI allows about 1 request every 45 seconds. You can use any OpenAI-compatible endpoint and key instead.</p>
+        <label>Endpoint
+          <input id="aiEndpoint" type="url" autocomplete="off" spellcheck="false">
+        </label>
+        <label>Model
+          <input id="aiModel" type="text" autocomplete="off" spellcheck="false">
+        </label>
+        <label>API key (optional)
+          <input id="aiKey" type="password" autocomplete="off" spellcheck="false">
+        </label>
+        <div class="row wrap">
+          <button class="btn small" id="saveAi">Save AI settings</button>
+          <button class="btn small ghost" id="resetAi">Reset</button>
+          <span id="aiSaved" class="muted small"></span>
+        </div>
+      </details>
+
+      <p class="foot muted small">News comes from public RSS feeds from many countries and viewpoints. AI can make mistakes. Open the source before you share.</p>
+    </section>
+
+    <!-- WEATHER -->
+    <section id="tab-weather" class="tab">
+      <div class="row between">
+        <h2>Weather</h2>
+        <button class="btn small" id="refreshWeather">Use my location</button>
+      </div>
+      <div id="weatherStatus" class="muted small status">Tap "Use my location" and allow location.</div>
+      <div id="weatherNow" class="card weather-now hidden"></div>
+      <div id="weatherHourly" class="card hidden"></div>
+      <div id="weatherDaily" class="card hidden"></div>
+    </section>
+
+    <!-- VULTURE -->
+    <section id="tab-vulture" class="tab">
+      <h2>Vulture training</h2>
+      <div class="card">
+        <p class="muted small">Start the Vulture training loop on GitHub. It checks the plan and starts the next training chunk when no run is active.</p>
+        <button class="btn big" id="bootBtn">BOOT VULTURE TRAINING</button>
+        <div id="bootStatus" class="status small"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn small ghost" id="openActions">Open in GitHub</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row between">
+          <h3>Recent runs</h3>
+          <button class="btn small ghost" id="refreshRuns">Refresh</button>
+        </div>
+        <div id="runsList" class="small muted">Loading...</div>
+      </div>
+
+      <div class="card">
+        <h3>GitHub token</h3>
+        <p class="muted small">Needed to boot training. Make a fine-grained token for the vulture repo with Actions = Read and write. The token stays only on this phone.</p>
+        <label>Token
+          <input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+        </label>
+        <label>Repo
+          <input id="ghRepo" type="text" autocomplete="off" spellcheck="false" placeholder="ellernate121-afk/vulture">
+        </label>
+        <div class="row wrap">
+          <button class="btn small" id="saveGh">Save</button>
+          <button class="btn small ghost" id="clearGh">Clear token</button>
+          <span id="ghSaved" class="muted small"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottomnav">
+    <button class="nav-btn active" data-tab="news">News</button>
+    <button class="nav-btn" data-tab="weather">Weather</button>
+    <button class="nav-btn" data-tab="vulture">Vulture</button>
+  </nav>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
