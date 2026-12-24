@@ -3,6 +3,11 @@
 
   var B = window.NativeBridge || null;
 
+  window.addEventListener("error", function (ev) {
+    var el = document.getElementById("newsStatus");
+    if (el) el.textContent = "App error: " + (ev && ev.message ? ev.message : "unknown");
+  });
+
   var AI_DEFAULTS = {
     endpoint: "https://text.pollinations.ai/openai",
     model: "openai-fast",
@@ -71,16 +76,50 @@
     } catch (e) { /* ignore */ }
   }
 
+  var pending = {};
+  var nextReqId = 1;
+
+  window.__nativeResponse = function (id, raw) {
+    var p = pending[id];
+    if (!p) return;
+    delete pending[id];
+    clearTimeout(p.timer);
+    var res;
+    try { res = JSON.parse(raw); }
+    catch (e) { res = { ok: false, status: 0, error: "bad bridge response", body: "" }; }
+    p.resolve(res);
+  };
+
   function request(method, url, headers, body) {
-    if (!B || !B.request) {
-      return { ok: false, status: 0, error: "Native bridge not available", body: "" };
-    }
-    try {
-      var raw = B.request(method, url, headers ? JSON.stringify(headers) : "", body == null ? "" : body);
-      return JSON.parse(raw);
-    } catch (e) {
-      return { ok: false, status: 0, error: String(e), body: "" };
-    }
+    return new Promise(function (resolve) {
+      if (!B || !B.requestAsync) {
+        if (B && B.request) {
+          try {
+            resolve(JSON.parse(B.request(method, url, headers ? JSON.stringify(headers) : "", body == null ? "" : body)));
+          } catch (e) {
+            resolve({ ok: false, status: 0, error: String(e), body: "" });
+          }
+        } else {
+          resolve({ ok: false, status: 0, error: "Native bridge not available", body: "" });
+        }
+        return;
+      }
+      var id = String(nextReqId++);
+      var timer = setTimeout(function () {
+        if (pending[id]) {
+          delete pending[id];
+          resolve({ ok: false, status: 0, error: "Request timed out", body: "" });
+        }
+      }, 40000);
+      pending[id] = { resolve: resolve, timer: timer };
+      try {
+        B.requestAsync(method, url, headers ? JSON.stringify(headers) : "", body == null ? "" : body, id);
+      } catch (e) {
+        clearTimeout(timer);
+        delete pending[id];
+        resolve({ ok: false, status: 0, error: String(e), body: "" });
+      }
+    });
   }
 
   function openExternal(url) {
@@ -197,15 +236,17 @@
     if (!state.articles.length) $("briefBody").textContent = "Loading world news...";
     await tick(30);
 
+    var results = await Promise.all(FEEDS.map(function (f) {
+      return request("GET", f.url, {}, "").then(function (r) {
+        if (!r.ok) return { name: f.name, items: [] };
+        return { name: f.name, items: parseFeed(r.body, f) };
+      });
+    }));
     var found = [];
     var failed = [];
-    for (var i = 0; i < FEEDS.length; i++) {
-      var f = FEEDS[i];
-      var r = request("GET", f.url, {}, "");
-      if (!r.ok) { failed.push(f.name); continue; }
-      var items = parseFeed(r.body, f);
-      if (!items.length) { failed.push(f.name); continue; }
-      found = found.concat(items);
+    for (var i = 0; i < results.length; i++) {
+      if (!results[i].items.length) failed.push(results[i].name);
+      else found = found.concat(results[i].items);
     }
 
     found.sort(function (a, b) { return b.date - a.date; });
@@ -326,7 +367,7 @@
       ],
       temperature: 0.3
     };
-    var r = request("POST", s.endpoint, headers, JSON.stringify(payload));
+    var r = await request("POST", s.endpoint, headers, JSON.stringify(payload));
     state.lastAiAt = Date.now();
     updateAiState();
     if (!r.ok) {
@@ -478,7 +519,7 @@
 
     var text = "";
     if (a.link) {
-      var r = request("GET", a.link, { "Accept": "text/html,application/xhtml+xml" }, "");
+      var r = await request("GET", a.link, { "Accept": "text/html,application/xhtml+xml" }, "");
       if (r.ok) text = extractArticleText(r.body);
     }
     if (text.length < 200) text = a.desc;
@@ -611,13 +652,13 @@
             "&hourly=temperature_2m,precipitation_probability,weather_code" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
             "&timezone=auto&forecast_days=7";
-          var r = request("GET", url, {}, "");
+          var r = await request("GET", url, {}, "");
           if (!r.ok) throw new Error("HTTP " + r.status + " " + String(r.body || r.error || "").slice(0, 100));
           var data = JSON.parse(r.body);
 
           var place = lat.toFixed(2) + ", " + lon.toFixed(2);
           try {
-            var g = request("GET", "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + lat + "&longitude=" + lon + "&localityLanguage=en", {}, "");
+            var g = await request("GET", "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + lat + "&longitude=" + lon + "&localityLanguage=en", {}, "");
             if (g.ok) {
               var j = JSON.parse(g.body);
               var parts = [j.city || j.locality, j.principalSubdivision, j.countryName].filter(function (x) { return !!x; });
@@ -670,7 +711,7 @@
     el.className = "status small " + (cls || "");
   }
 
-  function refreshRuns() {
+  async function refreshRuns() {
     if (state.runsLoading) return;
     state.runsLoading = true;
     var repo = getRepo();
@@ -682,7 +723,7 @@
       return;
     }
     box.textContent = "Loading...";
-    var r = request("GET", "https://api.github.com/repos/" + repo + "/actions/runs?per_page=5", ghHeaders(token, false), "");
+    var r = await request("GET", "https://api.github.com/repos/" + repo + "/actions/runs?per_page=5", ghHeaders(token, false), "");
     state.runsLoading = false;
     if (!r.ok) {
       if (r.status === 404) box.textContent = "Repo not found: " + repo;
@@ -743,8 +784,8 @@
     var btn = $("bootBtn");
     btn.disabled = true;
     setBootStatus("Sending boot command to GitHub...", "");
-    setTimeout(function () {
-      var r = request("POST",
+    setTimeout(async function () {
+      var r = await request("POST",
         "https://api.github.com/repos/" + repo + "/actions/workflows/" + WORKFLOW_FILE + "/dispatches",
         ghHeaders(token, true),
         JSON.stringify({ ref: "main" }));
