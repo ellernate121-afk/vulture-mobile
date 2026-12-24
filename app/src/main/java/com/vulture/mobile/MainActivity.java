@@ -24,6 +24,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
 
@@ -32,6 +34,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private GeolocationPermissions.Callback pendingGeo;
     private String pendingGeoOrigin;
+    private final ExecutorService pool = Executors.newCachedThreadPool();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -77,6 +80,12 @@ public class MainActivity extends Activity {
 
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onDestroy() {
+        pool.shutdownNow();
+        super.onDestroy();
     }
 
     private boolean hasLocationPermission() {
@@ -150,6 +159,23 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void requestAsync(final String method, final String urlStr, final String headersJson, final String body, final String callbackId) {
+            pool.execute(new Runnable() {
+                @Override
+                public void run() {
+                    final String result = request(method, urlStr, headersJson, body);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (web == null) return;
+                            String script = "window.__nativeResponse && window.__nativeResponse(" + JSONObject.quote(callbackId) + "," + JSONObject.quote(result) + ");";
+                            web.evaluateJavascript(script, null);
+                        }
+                    });
+                }
+            });
+        }
+
         public String request(String method, String urlStr, String headersJson, String body) {
             JSONObject out = new JSONObject();
             HttpURLConnection conn = null;
@@ -184,7 +210,7 @@ public class MainActivity extends Activity {
 
                 int code = conn.getResponseCode();
                 InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
-                String text = readAll(in, 1500000);
+                String text = readAll(in, 900000);
 
                 out.put("ok", code >= 200 && code < 300);
                 out.put("status", code);

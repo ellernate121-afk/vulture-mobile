@@ -48,9 +48,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1
-          name: Vulture Mobile V1
+          name: Vulture Mobile V1.1
           body: |
-            Vulture Mobile V1 APK for Android (min Android 8.0, target Android 14+).
+            Vulture Mobile V1.1 APK for Android (min Android 8.0, target Android 14+).
+
+            V1.1: network calls now run in the background, so tabs and buttons respond while news loads.
 
             Install: download `vulture-mobile-v1.apk` on your phone, open it, and allow install from this source.
 
