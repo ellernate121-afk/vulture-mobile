@@ -16,6 +16,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Check JS syntax
+        run: node --check app/src/main/assets/app.js
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -50,14 +53,15 @@ jobs:
           tag_name: v2
           name: Vulture Mobile V2
           body: |
-            Vulture Mobile V2 APK for Android (min Android 8.0, target Android 14+).
+            Vulture Mobile V2.1 APK for Android (min Android 8.0, target Android 14+).
 
-            V2: network calls now run in the background, so tabs and buttons respond while news loads.
+            V2.1: new AI chat tab. Set temperature, top K and the system prompt. Network calls now run in the background, so tabs and buttons respond while news loads.
 
             Install: download `vulture-mobile-v2.apk` on your phone, open it, and allow install from this source.
 
             Tabs:
             - News: world RSS feeds from many viewpoints, AI brief, AI Q&A, article detail.
+            - AI: chat with the AI. Set temperature, top K and system prompt in AI settings.
             - Weather: local forecast with your location (Open-Meteo).
             - Vulture: boot Vulture training on GitHub (needs a GitHub token in the app).
           files: vulture-mobile-v2.apk
