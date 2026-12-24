@@ -106,7 +106,7 @@ h3 { font-size: 15px; margin: 0 0 8px; }
   border: 1px solid var(--border);
 }
 
-input[type="text"], input[type="url"], input[type="password"] {
+input[type="text"], input[type="url"], input[type="password"], input[type="number"], textarea {
   width: 100%;
   background: #0d131a;
   border: 1px solid var(--border);
@@ -116,8 +116,10 @@ input[type="text"], input[type="url"], input[type="password"] {
   font-size: 15px;
   margin-top: 4px;
   outline: none;
+  font-family: inherit;
 }
-input:focus { border-color: var(--accent); }
+textarea { min-height: 86px; resize: vertical; }
+input:focus, textarea:focus { border-color: var(--accent); }
 
 label {
   display: block;
@@ -153,6 +155,7 @@ label {
 }
 
 .chat-log { max-height: 260px; overflow-y: auto; margin-bottom: 10px; }
+.chat-log.tall { max-height: 380px; min-height: 90px; }
 .chat-log:empty { display: none; }
 .msg {
   padding: 9px 11px;

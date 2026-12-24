@@ -9,7 +9,7 @@
 <body>
 <div id="app">
   <header class="topbar">
-    <div class="brand">VULTURE <span>MOBILE V2</span></div>
+    <div class="brand">VULTURE <span>MOBILE V2.1</span></div>
     <div class="pill" id="clock">live</div>
   </header>
 
@@ -46,8 +46,26 @@
       <div id="newsStatus" class="muted small status"></div>
       <div id="newsList" class="list"></div>
 
-      <details class="card settings">
-        <summary>AI settings (optional)</summary>
+      <p class="foot muted small">News comes from public RSS feeds from many countries and viewpoints. AI can make mistakes. Open the source before you share.</p>
+    </section>
+
+    <!-- AI CHAT -->
+    <section id="tab-ai" class="tab">
+      <div class="row between">
+        <h2>AI chat</h2>
+        <button class="btn small ghost" id="aiChatClear">Clear chat</button>
+      </div>
+      <div class="card">
+        <div id="aiChatLog" class="chat-log tall"></div>
+        <form id="aiChatForm" class="ask-row">
+          <input id="aiChatInput" type="text" placeholder="Ask the AI anything..." autocomplete="off">
+          <button class="btn" id="aiChatSend" type="submit">Send</button>
+        </form>
+        <div id="aiChatState" class="muted small status"></div>
+      </div>
+
+      <div class="card">
+        <h3>AI settings</h3>
         <p class="muted small">Default uses the free Pollinations API with no key. Free AI allows about 1 request every 45 seconds. You can use any OpenAI-compatible endpoint and key instead.</p>
         <label>Endpoint
           <input id="aiEndpoint" type="url" autocomplete="off" spellcheck="false">
@@ -58,14 +76,21 @@
         <label>API key (optional)
           <input id="aiKey" type="password" autocomplete="off" spellcheck="false">
         </label>
+        <label>Temperature (0 to 2, higher = more random)
+          <input id="aiTemperature" type="number" min="0" max="2" step="0.1" inputmode="decimal">
+        </label>
+        <label>Top K (0 = off, higher = fewer word choices. Some models ignore it.)
+          <input id="aiTopK" type="number" min="0" max="1000" step="1" inputmode="numeric">
+        </label>
+        <label>System prompt (chat style)
+          <textarea id="aiSystem" rows="4" spellcheck="false"></textarea>
+        </label>
         <div class="row wrap">
           <button class="btn small" id="saveAi">Save AI settings</button>
           <button class="btn small ghost" id="resetAi">Reset</button>
           <span id="aiSaved" class="muted small"></span>
         </div>
-      </details>
-
-      <p class="foot muted small">News comes from public RSS feeds from many countries and viewpoints. AI can make mistakes. Open the source before you share.</p>
+      </div>
     </section>
 
     <!-- WEATHER -->
@@ -120,6 +145,7 @@
 
   <nav class="bottomnav">
     <button class="nav-btn active" data-tab="news">News</button>
+    <button class="nav-btn" data-tab="ai">AI</button>
     <button class="nav-btn" data-tab="weather">Weather</button>
     <button class="nav-btn" data-tab="vulture">Vulture</button>
   </nav>
