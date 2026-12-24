@@ -1,4 +1,4 @@
-# Vulture Mobile V1
+# Vulture Mobile V2
 
 Android app for the Vulture project. It has three tabs:
 
@@ -9,7 +9,7 @@ Android app for the Vulture project. It has three tabs:
 ## Install the APK (Moto G 2025)
 
 1. Open the latest release: https://github.com/ellernate121-afk/vulture-mobile/releases/latest
-2. Download `vulture-mobile-v1.apk` on your phone.
+2. Download `vulture-mobile-v2.apk` on your phone.
 3. Open the file. If Android asks, allow "Install unknown apps" for your browser or file manager.
 4. Open **Vulture Mobile** and allow **Location** when the Weather tab asks.
 
@@ -24,7 +24,7 @@ Minimum: Android 8.0. Built for Android 14+ (works on Android 15/16).
 
 ## Build
 
-GitHub Actions builds the APK on every push to `main` (`.github/workflows/build-apk.yml`) and attaches it to release `v1`.
+GitHub Actions builds the APK on every push to `main` (`.github/workflows/build-apk.yml`) and attaches it to release `v2`.
 
 Local build needs JDK 17 and the Android SDK (platform 35):
 

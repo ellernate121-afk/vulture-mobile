@@ -36,29 +36,29 @@ jobs:
         run: gradle --no-daemon assembleDebug
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk vulture-mobile-v1.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk vulture-mobile-v2.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vulture-mobile-v1-apk
-          path: vulture-mobile-v1.apk
+          name: vulture-mobile-v2-apk
+          path: vulture-mobile-v2.apk
 
-      - name: Publish release v1
+      - name: Publish release v2
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1
-          name: Vulture Mobile V1.1
+          tag_name: v2
+          name: Vulture Mobile V2
           body: |
-            Vulture Mobile V1.1 APK for Android (min Android 8.0, target Android 14+).
+            Vulture Mobile V2 APK for Android (min Android 8.0, target Android 14+).
 
-            V1.1: network calls now run in the background, so tabs and buttons respond while news loads.
+            V2: network calls now run in the background, so tabs and buttons respond while news loads.
 
-            Install: download `vulture-mobile-v1.apk` on your phone, open it, and allow install from this source.
+            Install: download `vulture-mobile-v2.apk` on your phone, open it, and allow install from this source.
 
             Tabs:
             - News: world RSS feeds from many viewpoints, AI brief, AI Q&A, article detail.
             - Weather: local forecast with your location (Open-Meteo).
             - Vulture: boot Vulture training on GitHub (needs a GitHub token in the app).
-          files: vulture-mobile-v1.apk
+          files: vulture-mobile-v2.apk
           make_latest: true
